@@ -306,6 +306,7 @@ export function PhotoWallApp({ onClose, onNotice }: Props) {
     if (changed) saveVirtualLifeState({ ...lifeState, events, memories });
   }, [state.creationRecords, state.photos, characters]);
   const [filter, setFilter] = useState<Filter>("all");
+  const [polaroid, setPolaroid] = useState(false);
   const [wallView, setWallView] = useState<"timeline" | "memories" | "album" | "panorama" | "edit" | "settings" | "creations">("panorama");
   const [settingsReturnView, setSettingsReturnView] = useState<"panorama" | "edit">("panorama");
   const [panoramaZoom, setPanoramaZoom] = useState(100);
@@ -1679,6 +1680,10 @@ export function PhotoWallApp({ onClose, onNotice }: Props) {
   };
 
   return <div className="photo-wall-app pointer-events-auto isolate absolute inset-0 z-[1000] flex min-w-0 flex-col overflow-hidden bg-[radial-gradient(ellipse_at_top,#fffdf8_0%,#f4f0e7_58%,#e9e1d4_100%)] text-[#51483d]" style={{ fontFamily: '"Noto Serif SC", "Songti SC", serif' }}>
+    {polaroid && <div className="absolute inset-0 z-[5000] flex flex-col bg-[#fffaf0]" style={{paddingTop:"max(8px, var(--page-header-safe-top, 48px))"}} onTouchStart={e=>e.stopPropagation()} onTouchMove={e=>e.stopPropagation()}>
+      <button type="button" className="self-start px-4 py-2 text-sm text-[#87565b]" onClick={()=>setPolaroid(false)}>‹ 返回照片墙</button>
+      <iframe src="/polaroid.html" title="拍立得相册" className="min-h-0 w-full flex-1 border-0" />
+    </div>}
     <header
       className="relative z-10 flex shrink-0 items-center gap-3 border-b border-[#ded5c7]/80 bg-white/75 px-4 pb-3 shadow-[0_8px_28px_rgba(94,76,53,.06)] backdrop-blur-xl"
       style={{ paddingTop: "max(12px, var(--page-header-safe-top, 48px))" }}
@@ -1693,11 +1698,12 @@ export function PhotoWallApp({ onClose, onNotice }: Props) {
       {wallView === "edit" && <span className="shrink-0 text-xs tracking-wide text-[#87565b]">画布</span>}
     </header>
 
-    {wallView !== "settings" && <nav className="absolute bottom-0 left-0 right-0 z-20 flex shrink-0 items-center justify-center gap-7 border-t border-[#d8c4b4] bg-[#f8f0e6]/96 px-3 pb-[max(8px,env(safe-area-inset-bottom))] pt-2 backdrop-blur">
+    {wallView !== "settings" && <nav className="absolute bottom-0 left-0 right-0 z-20 flex shrink-0 items-center justify-center gap-3 border-t border-[#d8c4b4] bg-[#f8f0e6]/96 px-3 pb-[max(8px,env(safe-area-inset-bottom))] pt-2 backdrop-blur">
       <button type="button" onClick={() => setWallView("panorama")} className={`border-b-2 px-1 py-2 text-sm ${wallView==="panorama"?"border-[#87565b] text-[#87565b]":"border-transparent text-[#85735f]"}`}>全景墙</button>
       <button type="button" onClick={() => setWallView("timeline")} className={`border-b-2 px-1 py-2 text-sm ${wallView==="timeline"?"border-[#87565b] text-[#87565b]":"border-transparent text-[#85735f]"}`}>时间轴</button>
       <button type="button" onClick={() => { setWallView("album"); setActiveAlbumId(null); setAlbumEditMode(false); }} className={`border-b-2 px-1 py-2 text-sm ${wallView==="album"?"border-[#87565b] text-[#87565b]":"border-transparent text-[#85735f]"}`}>相册</button>
       <button type="button" onClick={() => setWallView("creations")} className={`border-b-2 px-1 py-2 text-sm ${wallView==="creations"?"border-[#87565b] text-[#87565b]":"border-transparent text-[#85735f]"}`}>共创记录</button>
+      <button type="button" onClick={()=>setPolaroid(true)} className="py-2 text-sm text-[#924637]">拍立得</button>
     </nav>}
     {wallView === "edit" && showAddMenu && <div className="absolute right-3 z-30 w-[min(17rem,calc(100vw-1.5rem))] border border-[#d7c2b1] bg-[#fffaf2] p-1 shadow-[0_16px_44px_rgba(60,42,32,.22)]" style={{top:"calc(max(12px, var(--page-header-safe-top, 48px)) + 64px)"}}>
       <button onClick={() => { setShowAddMenu(false); fileRef.current?.click(); }} className="flex min-h-11 w-full items-center gap-3 border-b border-[#eadfd3] px-3 py-2.5 text-left text-sm leading-5 text-[#5d4942] last:border-b-0 hover:bg-[#f3e9df]"><ImagePlus size={17}/>收藏我的照片</button>

@@ -1,0 +1,103 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>拍立得 · 时光手册</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#503e34;background:#efe5d4;font:14px Georgia,serif;height:100dvh;display:flex;flex-direction:column}button,input,textarea{font:inherit;color:inherit;border:0;background:none;min-width:0}button{cursor:pointer;padding:10px}header,footer{display:flex;align-items:center;justify-content:space-between;padding:9px 12px;background:#fffaf0}b{font-size:18px;letter-spacing:2px}.red{background:#924637;color:white;border-radius:22px;padding:10px 16px}main{flex:1;overflow:auto;touch-action:none;background:radial-gradient(#ac92754a .8px,transparent 1px) 0 0/15px 15px;overscroll-behavior:contain}
+#wall{display:grid;gap:24px 14px;padding:30px 18px 60px;min-height:100%;align-content:start;user-select:none}.pic{background:#fffdf6;padding:6%;box-shadow:1px 4px 7px #60432838;position:relative}.pic img{width:100%;aspect-ratio:1;object-fit:cover;display:block;margin-bottom:9%;pointer-events:none}.pic span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-style:italic}.pic:before{content:"";position:absolute;top:-6px;left:32%;width:36%;height:14px;background:#dec593a6;transform:rotate(3deg)}.pic:nth-child(even):before{background:#a1b5a790}
+#empty{grid-column:1/-1;text-align:center;margin-top:15vh;line-height:2}.sample{background:#fffdf6;box-shadow:2px 6px 14px #62482929;padding:9px 9px 28px;width:132px;margin:0 auto 32px;transform:rotate(-7deg)}.sample div{height:112px;background:radial-gradient(circle at 70% 29%,#ffe7b5 10%,transparent 11%),linear-gradient(150deg,transparent 57%,#58746b 58%),linear-gradient(215deg,#dfb79f 54%,#8f9a7b 55%)}
+small{color:#806c5b}dialog{width:min(98%,850px);max-width:100%;padding:0;border:none;background:#f8efd9;color:inherit;box-shadow:0 14px 40px #28180e70}dialog::backdrop{background:#37271f99}article{display:grid;grid-template-columns:1fr 1fr}section{min-width:0;padding:clamp(9px,3vw,26px);background:linear-gradient(90deg,#fff9e9 80%,#e6d7bc)}section+section{background:linear-gradient(90deg,#deceb2,#fff9e9 12%);display:flex;flex-direction:column}#full{width:100%;height:clamp(130px,35vh,360px);object-fit:contain;background:#eae0cc;box-shadow:0 2px 6px #59442933;border:5px solid white;margin-bottom:14px}input{display:block;width:100%;border-bottom:1px solid #cabb9f;padding:7px 0;font-size:13px}textarea{font-size:16px;line-height:30px;flex:1;width:100%;resize:none;background:repeating-linear-gradient(transparent 0 29px,#d7c7ac 29px 30px);margin-top:12px;padding:0}dialog footer{padding:6px}#msg{max-width:50%;font-size:12px}#remove{color:#993f31}
+</style>
+<header><b>时光手册</b><small id="count"></small><button id="add" class="red">＋ 导入照片</button><input hidden style="display:none" type="file" multiple accept="image/*" id="files"></header>
+<main id="view"><div id="wall"></div></main>
+<footer><small id="msg">仅存本机 · 双指缩放</small><div><button id="minus">−</button><button id="scale">100%</button><button id="plus">＋</button></div></footer>
+<dialog id="book"><header><button id="prev">‹ 上一张</button><small id="num"></small><button id="next">下一张 ›</button></header><article><section><img id="full" alt="回忆照片"><small>拍摄于</small><input id="place" placeholder="写下地点" maxlength="100"><input type="date" id="day" aria-label="拍摄日期"><input type="time" id="hour" aria-label="拍摄时间"></section><section><b>那一刻</b><textarea id="story" placeholder="还记得那天，我们说了些什么……"></textarea></section></article><footer><button id="remove">移除</button><small id="state"></small><button class="red" id="done">保存并合上</button></footer></dialog>
+<script>
+const $=id=>document.getElementById(id)
+const wall=$('wall'),view=$('view'),book=$('book'),fields=['place','day','hour','story']
+let db,rows=[],index=0,z=1,dirty=false,timer,queue=Promise.resolve()
+const req=indexedDB.open('float-polaroids',1)
+req.onupgradeneeded=()=>req.result.createObjectStore('pictures',{keyPath:'id',autoIncrement:true})
+req.onerror=()=>alert('无法打开本机相册存储')
+function store(op,data){
+ return new Promise((resolve,reject)=>{
+ const tx=db.transaction('pictures','readwrite'),r=tx.objectStore('pictures')[op](data)
+ tx.oncomplete=()=>resolve(r.result)
+ tx.onabort=()=>reject(tx.error)
+ })
+}
+$('add').disabled=true
+req.onsuccess=async()=>{db=req.result;rows=await store('getAll');draw();$('add').disabled=false}
+function layout(){
+ const cols=Math.max(2,Math.floor(view.clientWidth/165))
+ wall.style.gridTemplateColumns='repeat('+cols+',minmax(0,1fr))'
+ wall.style.width=z*100+'%';wall.style.margin='auto'
+ $('scale').textContent=Math.round(z*100)+'%'
+}
+new ResizeObserver(layout).observe(view)
+function draw(){
+ wall.replaceChildren();$('count').textContent=rows.length+' 张'
+ if(!rows.length)wall.innerHTML='<div id="empty"><div class="sample"><div></div></div><b>留住第一张回忆</b><br>轻点右上角，从手机相册选照片<br><small>按导入顺序排列，可一次选择多张</small></div>'
+ rows.forEach((r,i)=>{
+ const card=document.createElement('button'),im=new Image(),s=document.createElement('span')
+ card.className='pic';card.style.transform='translateY('+[0,8,-2,6,3,-4][i%6]+'px) rotate('+[-4,2,3,-2,1,-3,4][i%7]+'deg)'
+ im.loading='lazy';im.src=r.url??=URL.createObjectURL(r.photo)
+ s.textContent=r.place||r.day||'№ '+String(i+1).padStart(3,'0')
+ card.append(im,s);card.onclick=()=>openPage(i);wall.append(card)
+ });layout()
+}
+$('add').onclick=()=>$('files').click()
+$('files').onchange=async e=>{
+ const batch=Array.from(e.target.files);e.target.value='';$('add').disabled=true
+ let failed=0
+ for(const file of batch){
+ try{
+ const im=new Image();im.src=URL.createObjectURL(file)
+ try{await im.decode()}finally{URL.revokeObjectURL(im.src)}
+ const r={photo:file};r.id=await store('add',r);rows.push(r)
+ }catch{failed++}
+ $('msg').textContent='正在导入 '+rows.length+' 张'
+ }
+ draw();$('add').disabled=false;$('msg').textContent=failed?failed+' 张失败，请检查格式或空间':'仅存本机 · 双指缩放'
+}
+function openPage(i){
+ index=i;const r=rows[i];$('full').src=r.url
+ fields.forEach(k=>$(k).value=r[k]||'')
+ $('num').textContent=(i+1)+' / '+rows.length
+ $('prev').disabled=!i;$('next').disabled=i===rows.length-1
+ $('state').textContent='';if(!book.open)book.showModal()
+}
+function save(){
+ clearTimeout(timer)
+ if(!dirty)return queue
+ const row=rows[index],data={id:row.id,photo:row.photo}
+ fields.forEach(k=>data[k]=$(k).value)
+ dirty=false
+ queue=queue.then(async()=>{
+ try{await store('put',data);Object.assign(row,data);wall.children[index].lastChild.textContent=data.place||data.day||'№ '+String(index+1).padStart(3,'0');$('state').textContent='已保存';return true}
+ catch{dirty=true;$('state').textContent='保存失败，请重试';return false}
+ });return queue
+}
+fields.forEach(k=>$(k).oninput=()=>{dirty=true;$('state').textContent='编辑中';clearTimeout(timer);timer=setTimeout(save,350)})
+async function turn(delta){if(await save()===false)return;if(delta)openPage(index+delta);else book.close()}
+$('prev').onclick=()=>turn(-1);$('next').onclick=()=>turn(1);$('done').onclick=()=>turn(0)
+book.oncancel=e=>{e.preventDefault();turn(0)}
+document.onvisibilitychange=()=>{if(document.hidden)save()}
+$('remove').onclick=async()=>{if(!confirm('从手册移除这张照片和故事？手机原图会保留。'))return
+ clearTimeout(timer);await queue;const r=rows[index];await store('delete',r.id);dirty=false;URL.revokeObjectURL(r.url);rows.splice(index,1);book.close();draw()}
+function zoom(value,x=view.clientWidth/2,y=view.clientHeight/2){
+ const a=(x+view.scrollLeft-wall.offsetLeft+view.offsetLeft)/wall.offsetWidth,b=(y+view.scrollTop)/wall.offsetHeight
+ z=Math.max(.65,Math.min(3,value));layout()
+ view.scrollLeft=a*wall.offsetWidth-x;view.scrollTop=b*wall.offsetHeight-y
+}
+$('plus').onclick=()=>zoom(z+.2);$('minus').onclick=()=>zoom(z-.2);$('scale').onclick=()=>zoom(1)
+let last,blocked=false
+function point(t){const a=t[0],b=t[1]||a,r=view.getBoundingClientRect();return {x:(a.clientX+b.clientX)/2-r.left,y:(a.clientY+b.clientY)/2-r.top,d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}}
+view.ontouchstart=e=>{last=point(e.touches);blocked=!!last.d}
+view.ontouchmove=e=>{
+ if(!last)return
+ const p=point(e.touches);if(!blocked&&Math.hypot(p.x-last.x,p.y-last.y)<4)return
+ blocked=true;e.preventDefault()
+ if(last.d&&p.d)zoom(z*p.d/last.d,p.x,p.y)
+ view.scrollBy(last.x-p.x,last.y-p.y);last=p
+}
+view.ontouchend=e=>{last=e.touches.length?point(e.touches):null}
+view.addEventListener('click',e=>{if(blocked){e.stopPropagation();blocked=false}},true)
+</script></html>
