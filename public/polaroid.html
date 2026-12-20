@@ -75,11 +75,11 @@ function save(){
  catch{dirty=true;$('state').textContent='保存失败，请重试';return false}
  });return queue
 }
-fields.forEach(k=>$(k).oninput=()=>{dirty=true;$('state').textContent='编辑中';clearTimeout(timer);timer=setTimeout(save,350)})
+fields.forEach(k=>$(k).oninput=()=>{dirty=true;$('state').textContent='编辑中';clearTimeout(timer);timer=setTimeout(save,100)})
 async function turn(delta){if(await save()===false)return;if(delta)openPage(index+delta);else book.close()}
 $('prev').onclick=()=>turn(-1);$('next').onclick=()=>turn(1);$('done').onclick=()=>turn(0)
 book.oncancel=e=>{e.preventDefault();turn(0)}
-document.onvisibilitychange=()=>{if(document.hidden)save()}
+window.addEventListener('pagehide',save);document.onvisibilitychange=()=>{if(document.hidden)save()}
 $('remove').onclick=async()=>{if(!confirm('从手册移除这张照片和故事？手机原图会保留。'))return
  clearTimeout(timer);await queue;const r=rows[index];await store('delete',r.id);dirty=false;URL.revokeObjectURL(r.url);rows.splice(index,1);book.close();draw()}
 function zoom(value,x=view.clientWidth/2,y=view.clientHeight/2){
